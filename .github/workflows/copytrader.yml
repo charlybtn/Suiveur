@@ -45,6 +45,19 @@ jobs:
           restore-keys: |
             suiveur-state-
 
+      - name: Vérifier la forme des clés (sans les afficher)
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          api = os.environ.get("ETORO_API_KEY", "")
+          user = os.environ.get("ETORO_USER_KEY", "")
+          print("Clé API : longueur", len(api), "| espaces:", any(c.isspace() for c in api.strip()))
+          print("Clé utilisateur : longueur", len(user), "| commence par eyJ:", user.strip().startswith("eyJ"), "| espaces:", any(c.isspace() for c in user.strip()))
+          PY
+
       - name: Sélectionner et copier les traders
         env:
           ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}

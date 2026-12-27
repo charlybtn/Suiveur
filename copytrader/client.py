@@ -140,7 +140,13 @@ class EtoroClient:
                 if 500 <= exc.code < 600 and attempt <= self.max_retries:
                     self._sleep(min(2 ** attempt, 30))
                     continue
-                raise EtoroError(_error_message(raw), status=exc.code) from None
+                message = _error_message(raw)
+                if exc.code == 401:
+                    message = (
+                        "Clés API refusées par eToro (401). Vérifie la clé API, la clé utilisateur "
+                        "et que la clé correspond au mode choisi (Démo ou Réel). Détail : " + message
+                    )
+                raise EtoroError(message, status=exc.code) from None
             except error.URLError as exc:
                 raise EtoroError(f"Réseau indisponible : {exc.reason}") from None
 
