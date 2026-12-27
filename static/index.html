@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suiveur — copier les meilleurs traders eToro</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">S</span>
+    <div>
+      <strong>Suiveur</strong>
+      <small>Copie de traders eToro · outil indicatif</small>
+    </div>
+  </div>
+  <span id="envBadge" class="badge demo">Démo</span>
+</header>
+
+<main>
+  <p class="notice">Aucun rendement n'est garanti. Le classement regarde le passé. Copier un trader peut faire perdre de l'argent. Les ordres sont passés par eToro, pas par ce site.</p>
+
+  <div id="sampleBanner" class="banner" hidden>
+    Exemple d'interface : les traders affichés sont <strong>fictifs</strong>. Aucune copie n'est possible dans cet exemple.
+  </div>
+
+  <section id="keysPanel" class="card">
+    <h2>Connecter ton compte eToro</h2>
+    <p class="muted">Il faut un compte eToro vérifié. Les clés restent dans ce navigateur. Elles ne sont pas enregistrées sur le serveur.</p>
+    <ol class="steps">
+      <li>Crée un compte sur eToro et termine la vérification.</li>
+      <li>Sur la version web : <strong>Réglages → Trading → Gestion des clés API → Créer une nouvelle clé</strong>.</li>
+      <li>Colle la clé API et la clé utilisateur ci-dessous. Choisis <strong>Démo</strong> pour commencer.</li>
+      <li>Copie un trader avec un petit montant. eToro reproduit ensuite ses achats et ventes automatiquement.</li>
+    </ol>
+    <p class="muted small">Aide : <a href="https://help.etoro.com/s/article/Does-eToro-offer-an-API" target="_blank" rel="noopener">article eToro sur l'API</a> · <a href="https://api-portal.etoro.com/" target="_blank" rel="noopener">documentation de l'API</a></p>
+    <form id="keysForm" class="form-grid">
+      <label>Clé API (x-api-key)<input id="apiKeyInput" type="password" autocomplete="off" required></label>
+      <label>Clé utilisateur (x-user-key)<input id="userKeyInput" type="password" autocomplete="off" required></label>
+      <label>Environnement
+        <select id="envSelect">
+          <option value="demo">Démo (compte virtuel)</option>
+          <option value="real">Réel (argent réel)</option>
+        </select>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="primary">Enregistrer sur cet appareil</button>
+        <button type="button" id="sampleBtn" class="ghost">Voir un exemple (fictif)</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="summary card">
+      <div class="summary-item">
+        <span class="label">Budget total</span>
+        <span class="budget-edit"><input id="budgetInput" type="number" min="1" step="10" inputmode="decimal"></span>
+      </div>
+      <div class="summary-item"><span class="label">Exposition ouverte</span><strong id="engagedLabel">—</strong></div>
+      <div class="summary-item"><span class="label">Traders suivis</span><strong id="copiesCountLabel">—</strong></div>
+      <div class="summary-item summary-actions">
+        <button id="disconnectBtn" class="ghost small-btn" type="button">Effacer les clés</button>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Classement des traders</h2>
+        <button id="refreshBtn" class="ghost small-btn" type="button">Actualiser</button>
+      </div>
+      <div class="filters">
+        <label>Profil
+          <select id="presetSelect"></select>
+        </label>
+        <label>Période
+          <select id="periodSelect"></select>
+        </label>
+        <label>Tri
+          <select id="sortSelect"></select>
+        </label>
+        <label class="check"><input id="popularCheck" type="checkbox"> Investisseurs populaires seulement</label>
+      </div>
+      <p id="filtersHint" class="muted small"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Trader</th><th>Type</th><th class="num">Gain</th><th class="num">Risque</th><th class="num">Copieurs</th><th class="num">Mois positifs</th><th></th></tr></thead>
+          <tbody id="tradersBody"><tr><td colspan="7" class="empty">Chargement…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Mes copies</h2>
+        <button id="refreshAccountBtn" class="ghost small-btn" type="button">Actualiser</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Trader</th><th>Statut</th><th class="num">Positions</th><th class="num">Investi</th><th class="num">P&amp;L clôturé</th><th>Depuis</th><th></th></tr></thead>
+          <tbody id="copiesBody"><tr><td colspan="7" class="empty">Aucune copie.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <section class="card">
+    <h2>Journal</h2>
+    <ul id="logList" class="log"><li class="muted">Aucune action pour le moment.</li></ul>
+  </section>
+</main>
+
+<dialog id="copyDialog" class="dialog">
+  <form id="copyForm">
+    <h3>Copier <span id="dialogTrader"></span></h3>
+    <p id="dialogMeta" class="muted small"></p>
+    <label>Montant à allouer
+      <input id="dialogAmount" type="number" min="1" step="1" required>
+    </label>
+    <p id="dialogBudgetHint" class="muted small"></p>
+    <div id="realConfirmWrap" hidden>
+      <label>Mode réel : tape REEL pour confirmer<input id="realConfirmInput" type="text" autocomplete="off"></label>
+    </div>
+    <p id="dialogError" class="error" hidden></p>
+    <div class="form-actions">
+      <button type="submit" class="primary" id="dialogSubmit">Lancer la copie</button>
+      <button type="button" class="ghost" id="dialogCancel">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

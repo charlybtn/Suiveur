@@ -1,0 +1,13 @@
+{
+  "note": "Données fictives pour l'exemple d'interface. Aucun trader réel. Aucune exécution possible.",
+  "results": [
+    { "cid": 1000001, "username": "exemple_alpha", "fullName": "Exemple fictif — Alpha", "type": "trader", "gain": 0.184, "annualizedReturn": 0.153, "riskScore": 4, "copiers": 420, "profitableMonthsPct": 0.67, "popularInvestor": true },
+    { "cid": 1000002, "username": "exemple_bravo", "fullName": "Exemple fictif — Bravo", "type": "trader", "gain": 0.241, "annualizedReturn": 0.192, "riskScore": 6, "copiers": 1830, "profitableMonthsPct": 0.58, "popularInvestor": true },
+    { "cid": 1000003, "username": "exemple_charlie", "fullName": "Exemple fictif — Charlie", "type": "trader", "gain": 0.092, "annualizedReturn": 0.081, "riskScore": 3, "copiers": 95, "profitableMonthsPct": 0.75, "popularInvestor": false },
+    { "cid": 1000004, "username": "exemple_delta", "fullName": "Exemple fictif — Delta", "type": "trader", "gain": 0.412, "annualizedReturn": 0.287, "riskScore": 9, "copiers": 640, "profitableMonthsPct": 0.5, "popularInvestor": true },
+    { "cid": 1000005, "username": "exemple_echo", "fullName": "Exemple fictif — Echo", "type": "trader", "gain": 0.056, "annualizedReturn": 0.049, "riskScore": 2, "copiers": 60, "profitableMonthsPct": 0.83, "popularInvestor": false },
+    { "cid": 1000006, "username": "exemple_foxtrot", "fullName": "Exemple fictif — Foxtrot", "type": "smart-portfolio", "gain": 0.128, "annualizedReturn": 0.11, "riskScore": 5, "copiers": 2450, "profitableMonthsPct": 0.64, "popularInvestor": true },
+    { "cid": 1000007, "username": "exemple_golf", "fullName": "Exemple fictif — Golf", "type": "trader", "gain": -0.031, "annualizedReturn": -0.025, "riskScore": 7, "copiers": 130, "profitableMonthsPct": 0.42, "popularInvestor": false },
+    { "cid": 1000008, "username": "exemple_hotel", "fullName": "Exemple fictif — Hotel", "type": "trader", "gain": 0.203, "annualizedReturn": 0.171, "riskScore": 5, "copiers": 510, "profitableMonthsPct": 0.61, "popularInvestor": true }
+  ]
+}

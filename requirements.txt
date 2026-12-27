@@ -1,0 +1,2 @@
+# Le projet n'utilise que la bibliothèque standard de Python.
+# Pour lancer les tests : pip install pytest

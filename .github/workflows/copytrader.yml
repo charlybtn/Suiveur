@@ -1,0 +1,68 @@
+name: Suiveur eToro (auto)
+
+on:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: "Profil de sélection (prudent, equilibre, dynamique)"
+        type: choice
+        options: [prudent, equilibre, dynamique]
+        default: equilibre
+      budget:
+        description: "Budget total (devise du compte eToro)"
+        default: "250"
+      close_dropped:
+        description: "Fermer les copies des traders sortis du classement (oui/non)"
+        type: choice
+        options: ["non", "oui"]
+        default: "non"
+  schedule:
+    # Du lundi au vendredi, 08:00 UTC. Le cron GitHub peut décaler de quelques minutes.
+    - cron: "0 8 * * 1-5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suiveur-etoro
+  cancel-in-progress: false
+
+jobs:
+  suiveur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Restaurer l'état des copies
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          key: suiveur-state-${{ github.run_id }}
+          restore-keys: |
+            suiveur-state-
+
+      - name: Sélectionner et copier les traders
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_ENV: demo
+          ETORO_ALLOW_REAL: "0"
+          PRESET: ${{ github.event.inputs.preset || 'equilibre' }}
+          BUDGET: ${{ github.event.inputs.budget || '250' }}
+          CLOSE_DROPPED: ${{ github.event.inputs.close_dropped || 'non' }}
+        run: |
+          args=(auto --preset "$PRESET" --budget "$BUDGET")
+          if [ "$CLOSE_DROPPED" = "oui" ]; then args+=(--close-dropped); fi
+          python -m copytrader.cli "${args[@]}"
+
+      - name: Conserver le résultat
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: resultat-suiveur
+          path: state.json
+          if-no-files-found: ignore
