@@ -58,6 +58,35 @@ jobs:
           print("Clé utilisateur : longueur", len(user), "| commence par eyJ:", user.strip().startswith("eyJ"), "| espaces:", any(c.isspace() for c in user.strip()))
           PY
 
+      - name: Diagnostic classement (temporaire)
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, ".")
+          from copytrader.client import EtoroClient
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          r = c.rankings(period="CurrYear", sort="-gain", page_size=50)
+          rows = r.get("results") or r.get("items") or []
+          print("cles reponse:", list(r.keys()))
+          print("nb lignes:", len(rows))
+          if rows:
+              print("exemple:", {k: rows[0].get(k) for k in ("cid", "username", "type", "gain", "riskScore", "copiers", "profitableMonthsPct")})
+          def num(x, k):
+              v = x.get(k)
+              return isinstance(v, (int, float)) and not isinstance(v, bool)
+          print("risk<=6:", sum(1 for x in rows if num(x, "riskScore") and x["riskScore"] <= 6))
+          print("copiers>=100:", sum(1 for x in rows if num(x, "copiers") and x["copiers"] >= 100))
+          print("mois>=0.55:", sum(1 for x in rows if num(x, "profitableMonthsPct") and x["profitableMonthsPct"] >= 0.55))
+          print("tous les seuils:", sum(1 for x in rows if num(x, "riskScore") and x["riskScore"] <= 6 and num(x, "copiers") and x["copiers"] >= 100 and num(x, "profitableMonthsPct") and x["profitableMonthsPct"] >= 0.55))
+          for k in ("gain", "riskScore", "copiers", "profitableMonthsPct"):
+              vals = [x.get(k) for x in rows if num(x, k)]
+              print(k, "n=", len(vals), "min=", min(vals) if vals else None, "max=", max(vals) if vals else None, "exemples=", vals[:5])
+          print("types:", sorted({str(x.get("type")) for x in rows}))
+          PY
+
       - name: Sélectionner et copier les traders
         env:
           ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
