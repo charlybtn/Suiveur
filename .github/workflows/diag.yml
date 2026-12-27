@@ -1,0 +1,78 @@
+name: Diag reguliers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Chercher des traders reguliers
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_ENV: demo
+        run: |
+          python - <<'PY'
+          import json, os, statistics, time
+          from copytrader.client import EtoroClient, EtoroError
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          queries = [
+              {"period": "LastTwoYears", "sort": "-gain", "page_size": 50, "popularInvestor": True, "riskScoreMax": 4, "copiersMin": 200},
+              {"period": "LastTwoYears", "sort": "-gain", "page_size": 50, "popularInvestor": True, "riskScoreMax": 3, "copiersMin": 100},
+              {"period": "LastYear", "sort": "-gain", "page_size": 50, "popularInvestor": True, "riskScoreMax": 4, "copiersMin": 300},
+          ]
+          seen = {}
+          for q in queries:
+              try:
+                  rows = c.rankings(**q).get("results") or []
+              except EtoroError as e:
+                  print("RANK ERR", e.status, str(e)[:200]); continue
+              for r in rows[:25]:
+                  name = r.get("username")
+                  if name and name.lower() not in seen:
+                      seen[name.lower()] = r
+          print("CANDIDATS", len(seen))
+          out = []
+          for name, r in seen.items():
+              try:
+                  y = c._request("GET", "/api/v2/portfolios/%s/gain/yearly" % r["username"], params={"count": 15})
+              except EtoroError as e:
+                  print("YEAR ERR", r["username"], e.status); continue
+              time.sleep(0.3)
+              full = {int(g["date"][:4]): g["gain"] for g in y.get("gains") or [] if g.get("date") and int(g["date"][:4]) < 2026 and g.get("gain") is not None}
+              if len(full) < 4:
+                  continue
+              yrs = sorted(full)
+              vals = [full[k] for k in yrs]
+              prod = 1.0
+              for v in vals: prod *= (1 + v)
+              geo = prod ** (1 / len(vals)) - 1
+              last = yrs[-5:]
+              p5 = 1.0
+              for k in last: p5 *= (1 + full[k])
+              geo5 = p5 ** (1 / len(last)) - 1
+              pos = sum(1 for v in vals if v > 0) / len(vals)
+              item = {
+                  "u": r["username"], "risk": r.get("riskScore"), "cop": r.get("copiers"),
+                  "mon": round(r.get("profitableMonthsPct") or 0, 1), "g2": round((r.get("gain") or 0) * 100, 1),
+                  "ann": round((r.get("annualizedReturn") or 0) * 100, 1),
+                  "n": len(vals), "from": yrs[0], "pos": round(pos * 100),
+                  "geo": round(geo * 100, 1), "geo5": round(geo5 * 100, 1),
+                  "med": round(statistics.median(vals) * 100, 1), "worst": round(min(vals) * 100, 1),
+                  "yrs": {str(k): round(full[k] * 100, 1) for k in yrs},
+              }
+              out.append(item)
+          out.sort(key=lambda x: (-x["geo5"], -x["pos"]))
+          for item in out:
+              print("CAND", json.dumps(item, ensure_ascii=False))
+          print("TOTAL", len(out))
+          PY
