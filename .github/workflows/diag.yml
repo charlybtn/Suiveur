@@ -1,0 +1,38 @@
+name: Diag historique
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Lire l'historique
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_ENV: demo
+        run: |
+          python - <<'PY'
+          import json, os
+          from copytrader.client import EtoroClient, EtoroError
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          def show(tag, fn):
+              try:
+                  r = fn()
+                  print(tag, json.dumps(r, ensure_ascii=False)[:2500])
+              except EtoroError as e:
+                  print(tag, "ERR", e.status, str(e)[:200])
+          for u in ("Martyn87", "tomhaynes28"):
+              show("YEARLY " + u, lambda u=u: c._request("GET", "/api/v2/portfolios/%s/gain/yearly" % u, params={"count": 12}))
+              show("GAIN " + u, lambda u=u: c._request("GET", "/api/v1/user-info/people/%s/gain" % u))
+              show("MONTHLY " + u, lambda u=u: c._request("GET", "/api/v2/portfolios/%s/gain/monthly" % u, params={"count": 36}))
+              show("TRADEINFO " + u, lambda u=u: c._request("GET", "/api/v1/user-info/people/%s/tradeinfo" % u))
+          PY
