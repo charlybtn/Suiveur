@@ -95,9 +95,18 @@ def _identity(username=None, cid=None) -> dict:
 # --- commandes --------------------------------------------------------------
 def cmd_rankings(args):
     client = _client(args.env)
-    rows = _rows(client.rankings(period=args.period, sort=args.sort, page_size=50, popularInvestor=True if args.popular else None))
-    if args.preset:
-        config = selection.preset(args.preset)
+    config = selection.preset(args.preset) if args.preset else None
+    params = {
+        "period": args.period,
+        "sort": args.sort,
+        "page_size": 100 if config else 50,
+        # Sans ce filtre, le tri par gain renvoie des comptes sans aucun copieur.
+        "popularInvestor": True if (args.popular or config) else None,
+    }
+    if config:
+        params["riskScoreMax"] = config["risk_score_max"]
+    rows = _rows(client.rankings(**params))
+    if config:
         rows = selection.select_traders(rows, preset_name=args.preset, max_traders=args.limit or config["max_traders"], sort=args.sort)
     else:
         rows = selection.filter_traders(
@@ -180,7 +189,15 @@ def cmd_auto(args):
     copies = state["copies"]
 
     try:
-        rows = _rows(client.rankings(period=period, sort=config["sort"], page_size=50))
+        rows = _rows(
+            client.rankings(
+                period=period,
+                sort=config["sort"],
+                page_size=100,
+                popularInvestor=True,
+                riskScoreMax=config["risk_score_max"],
+            )
+        )
         mirrors = _mirrors(client)
     except EtoroError as exc:
         _emit({"ok": False, "error": str(exc), "status": exc.status}, ok=False)

@@ -144,12 +144,22 @@ class Handler(SimpleHTTPRequestHandler):
             raise ApiError(400, "Période inconnue.")
         if sort not in selection.SORTS:
             raise ApiError(400, "Tri inconnu.")
-        data = client.rankings(period=period, sort=sort, page_size=50, popularInvestor=True if popular else None)
+        if preset_name and preset_name not in selection.PRESETS:
+            raise ApiError(400, "Profil inconnu.")
+        config = selection.preset(preset_name) if preset_name else None
+        # Un profil ne considère que des investisseurs populaires : sinon le tri par gain
+        # remonte des comptes sans aucun copieur.
+        if config:
+            popular = True
+        data = client.rankings(
+            period=period,
+            sort=sort,
+            page_size=100 if config else 50,
+            popularInvestor=True if popular else None,
+            riskScoreMax=config["risk_score_max"] if config else None,
+        )
         rows = _rows(data)
-        if preset_name:
-            if preset_name not in selection.PRESETS:
-                raise ApiError(400, "Profil inconnu.")
-            config = selection.preset(preset_name)
+        if config:
             rows = selection.filter_traders(
                 rows,
                 risk_score_max=config["risk_score_max"],

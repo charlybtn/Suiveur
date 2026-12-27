@@ -15,6 +15,7 @@ Outil indicatif pour suivre les traders les mieux classés sur eToro et lancer l
 - eToro n'a pas de PEA.
 - Les montants sont dans la devise du compte eToro (souvent USD).
 - La copie est asynchrone : après l'envoi, eToro crée la copie et ajuste les positions. Le statut final se lit dans « Mes copies ».
+- La sélection automatique ne porte que sur les **investisseurs populaires** (filtre `popularInvestor` d'eToro) : sans ce filtre, le tri par gain renvoie des comptes sans aucun copieur.
 
 ## Démarrage
 
