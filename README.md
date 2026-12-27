@@ -16,6 +16,8 @@ Outil indicatif pour suivre les traders les mieux classés sur eToro et lancer l
 - Les montants sont dans la devise du compte eToro (souvent USD).
 - La copie est asynchrone : après l'envoi, eToro crée la copie et ajuste les positions. Le statut final se lit dans « Mes copies ».
 - La sélection automatique ne porte que sur les **investisseurs populaires** (filtre `popularInvestor` d'eToro) : sans ce filtre, le tri par gain renvoie des comptes sans aucun copieur.
+- Tous les profils plafonnent le **risque à 3 sur 10** (`riskScoreMax=3`).
+- Un trader n'est retenu que si son **historique annuel** (lu sur eToro) est régulier : au moins 3 années complètes, au plus 1 année négative, et aucune année sous −5 %. L'année en cours est ignorée. Les candidats écartés apparaissent dans `skipped` avec le motif.
 - eToro demande **au moins 200 par trader copié** (montant dans la devise du compte). Avec un budget de 250, un seul trader est copié. Pour en copier 5, prévois 1 000.
 - Avant de copier, le programme demande à eToro si la copie est autorisée (éligibilité). Si eToro refuse, la copie n'est pas envoyée et le motif s'affiche.
 - L'API de copie attend l'identifiant **realCID** de l'investisseur. Le `cid` du classement et le pseudo ne marchent pas (refus eToro code 972). Le programme lit donc la fiche de chaque trader (`/api/v1/user-info/people`) avant d'envoyer la copie.

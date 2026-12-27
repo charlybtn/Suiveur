@@ -74,6 +74,27 @@ def _slim(row: dict) -> dict:
     }
 
 
+def _history_out(stats: dict | None) -> dict | None:
+    if not stats:
+        return None
+    return {
+        "years": stats["years"],
+        "positive_years": stats["positive_years"],
+        "worst_year_pct": round(stats["worst_year"] * 100, 1),
+    }
+
+
+def _history_reason(stats: dict | None) -> str:
+    if not stats:
+        return "historique annuel indisponible"
+    if stats["years"] < selection.HISTORY_MIN_YEARS:
+        return f"historique trop court ({stats['years']} ans, minimum {selection.HISTORY_MIN_YEARS})"
+    return (
+        f"pertes passées trop fortes (pire année {stats['worst_year'] * 100:.1f} %, "
+        f"{stats['losing_years']} année(s) négative(s))"
+    )
+
+
 def _emit(payload: dict, ok: bool = True):
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     raise SystemExit(0 if ok else 1)
@@ -119,7 +140,20 @@ def cmd_rankings(args):
         params["riskScoreMax"] = config["risk_score_max"]
     rows = _rows(client.rankings(**params))
     if config:
-        rows = selection.select_traders(rows, preset_name=args.preset, max_traders=args.limit or config["max_traders"], sort=args.sort)
+        def _years(username):
+            try:
+                return client.yearly_gains(username)
+            except EtoroError:
+                return None
+
+        picked, _rejected = selection.select_with_history(
+            rows,
+            preset_name=args.preset,
+            max_traders=args.limit or config["max_traders"],
+            get_years=_years,
+            sort=args.sort,
+        )
+        rows = [row for row, _ in picked]
     else:
         rows = selection.filter_traders(
             rows,
@@ -224,7 +258,17 @@ def cmd_auto(args):
     except EtoroError as exc:
         _emit({"ok": False, "error": str(exc), "status": exc.status}, ok=False)
 
-    selected = selection.select_traders(rows, preset_name=args.preset, max_traders=max_traders)
+    def _years(username):
+        try:
+            return client.yearly_gains(username)
+        except EtoroError:
+            return None
+
+    picked, rejected = selection.select_with_history(
+        rows, preset_name=args.preset, max_traders=max_traders, get_years=_years
+    )
+    selected = [row for row, _ in picked]
+    history_by_name = {str(row["username"]).strip().lower(): stats for row, stats in picked}
     mirrors_by_user = {}
     for mirror in mirrors:
         name = str(mirror.get("parentUsername") or "").strip().lower()
@@ -262,7 +306,10 @@ def cmd_auto(args):
         "preset": args.preset,
         "period": period,
         "budget": budget,
-        "selected": [_slim(r) for r in selected],
+        "selected": [
+            {**_slim(r), "history": _history_out(history_by_name.get(str(r["username"]).strip().lower()))}
+            for r in selected
+        ],
         "started": [],
         "closed": [],
         "skipped": [],
@@ -270,6 +317,12 @@ def cmd_auto(args):
         "remaining": 0.0,
         "errors": [],
     }
+
+    # Candidats écartés par le filtre d'historique (pertes passées).
+    for row, stats in rejected:
+        result["skipped"].append(
+            {"trader": row["username"], "reason": _history_reason(stats), "history": _history_out(stats)}
+        )
 
     target_names = {str(r["username"]).strip().lower() for r in selected}
 

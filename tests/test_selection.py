@@ -63,17 +63,65 @@ class SortAndSelectTest(unittest.TestCase):
 
     def test_select_traders_preset(self):
         rows = [
-            trader("bon", gain=0.2, riskScore=4, copiers=300, profitableMonthsPct=0.7),
-            trader("risque", gain=0.9, riskScore=8, copiers=300, profitableMonthsPct=0.7),
-            trader("moins_bon", gain=0.1, riskScore=4, copiers=300, profitableMonthsPct=0.7),
-            trader("encore_moins_bon", gain=0.05, riskScore=4, copiers=300, profitableMonthsPct=0.7),
+            trader("bon", gain=0.2, riskScore=3, copiers=300, profitableMonthsPct=0.7),
+            trader("risque", gain=0.9, riskScore=4, copiers=300, profitableMonthsPct=0.7),
+            trader("moins_bon", gain=0.1, riskScore=3, copiers=300, profitableMonthsPct=0.7),
+            trader("encore_moins_bon", gain=0.05, riskScore=3, copiers=300, profitableMonthsPct=0.7),
         ]
         selected = selection.select_traders(rows, preset_name="prudent", max_traders=2)
         self.assertEqual([r["username"] for r in selected], ["bon", "moins_bon"])
 
+    def test_all_presets_cap_risk_at_3(self):
+        for name in selection.PRESETS:
+            self.assertEqual(selection.preset(name)["risk_score_max"], 3)
+
     def test_unknown_preset(self):
         with self.assertRaises(ValueError):
             selection.preset("inconnu")
+
+
+class HistoryTest(unittest.TestCase):
+    def test_stats_ignore_current_year(self):
+        stats = selection.history_stats([(2023, 0.2), (2024, -0.01), (2025, 0.1), (2026, 0.6)], current_year=2026)
+        self.assertEqual(stats["years"], 3)
+        self.assertEqual(stats["losing_years"], 1)
+        self.assertAlmostEqual(stats["worst_year"], -0.01)
+
+    def test_history_ok_for_regular_traders(self):
+        for gains in (
+            [(2022, 0.01), (2023, 0.18), (2024, 0.20), (2025, 0.36)],
+            [(2021, 0.08), (2022, 0.01), (2023, 0.14), (2024, 0.08), (2025, 0.26)],
+        ):
+            self.assertTrue(selection.history_ok(selection.history_stats(gains, current_year=2026)))
+
+    def test_history_rejects_strong_or_repeated_losses(self):
+        self.assertFalse(selection.history_ok(selection.history_stats([(2023, 0.2), (2024, -0.1), (2025, 0.1)], current_year=2026)))
+        self.assertFalse(selection.history_ok(selection.history_stats([(2022, 0.02), (2023, -0.01), (2024, 0.1), (2025, -0.02)], current_year=2026)))
+        self.assertFalse(selection.history_ok(selection.history_stats([(2024, 0.1), (2025, 0.2)], current_year=2026)))
+        self.assertFalse(selection.history_ok(None))
+
+    def test_select_with_history(self):
+        rows = [
+            trader("bon", gain=0.3, riskScore=3),
+            trader("perte", gain=0.5, riskScore=3),
+            trader("risque", gain=0.9, riskScore=4),
+            trader("sans_historique", gain=0.4, riskScore=3),
+        ]
+        data = {
+            "bon": [(2023, 0.10), (2024, 0.20), (2025, 0.15), (2026, 0.50)],
+            "perte": [(2023, 0.10), (2024, -0.20), (2025, 0.15)],
+            "sans_historique": None,
+        }
+        picked, rejected = selection.select_with_history(
+            rows,
+            preset_name="equilibre",
+            max_traders=2,
+            get_years=lambda name: data.get(name),
+            current_year=2026,
+        )
+        self.assertEqual([r["username"] for r, _ in picked], ["bon"])
+        self.assertEqual([r["username"] for r, _ in rejected], ["perte", "sans_historique"])
+        self.assertEqual(picked[0][1]["years"], 3)
 
 
 class AllocateTest(unittest.TestCase):

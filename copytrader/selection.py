@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import datetime, timezone
 
 PERIODS = [
     "CurrMonth",
@@ -29,10 +30,13 @@ SORTS = [
 ]
 
 # Profils de sélection. Les valeurs sont des garde-fous de risque indicatifs.
+# Plafond de risque commun à tous les profils : 3 sur 10 maximum.
+MAX_RISK_SCORE = 3
+
 PRESETS = {
     "prudent": {
         "label": "Prudent",
-        "risk_score_max": 4,
+        "risk_score_max": MAX_RISK_SCORE,
         "copiers_min": 50,
         "profitable_months_min": 0.6,
         "max_traders": 3,
@@ -40,7 +44,7 @@ PRESETS = {
     },
     "equilibre": {
         "label": "Équilibré",
-        "risk_score_max": 6,
+        "risk_score_max": MAX_RISK_SCORE,
         "copiers_min": 100,
         "profitable_months_min": 0.55,
         "max_traders": 5,
@@ -48,13 +52,20 @@ PRESETS = {
     },
     "dynamique": {
         "label": "Dynamique",
-        "risk_score_max": 8,
+        "risk_score_max": MAX_RISK_SCORE,
         "copiers_min": 50,
         "profitable_months_min": 0.5,
         "max_traders": 5,
         "sort": "-gain",
     },
 }
+
+# Historique annuel exigé : des pertes faibles ou nulles.
+# Années complètes uniquement (l'année en cours est ignorée).
+HISTORY_MIN_YEARS = 3
+HISTORY_MAX_LOSING_YEARS = 1
+HISTORY_MAX_LOSS = -0.05
+HISTORY_MAX_CHECKS = 60
 
 DEFAULT_BUDGET = 250.0
 MAX_PER_TRADER = 250.0
@@ -146,6 +157,93 @@ def select_traders(rows, preset_name: str = "equilibre", max_traders: int | None
         profitable_months_min=config["profitable_months_min"],
     )
     return sort_rows(kept, sort or config["sort"])[:limit]
+
+
+def history_stats(years, current_year=None):
+    """Statistiques annuelles sur les années complètes. years = itérable de (année, gain en fraction)."""
+    if current_year is None:
+        current_year = datetime.now(timezone.utc).year
+    full = {}
+    for item in years or []:
+        try:
+            year = int(item[0])
+            gain = float(item[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if not math.isfinite(gain) or year >= int(current_year):
+            continue
+        full[year] = gain
+    if not full:
+        return None
+    values = list(full.values())
+    positive = sum(1 for value in values if value > 0)
+    return {
+        "years": len(values),
+        "positive_years": positive,
+        "losing_years": len(values) - positive,
+        "worst_year": min(values),
+    }
+
+
+def history_ok(
+    stats,
+    min_years: int = HISTORY_MIN_YEARS,
+    max_losing: int = HISTORY_MAX_LOSING_YEARS,
+    max_loss: float = HISTORY_MAX_LOSS,
+):
+    """Vrai si l'historique montre des pertes faibles ou nulles."""
+    if not stats:
+        return False
+    if stats["years"] < int(min_years):
+        return False
+    if stats["losing_years"] > int(max_losing):
+        return False
+    return stats["worst_year"] >= float(max_loss) - 1e-9
+
+
+def select_with_history(
+    rows,
+    preset_name: str = "equilibre",
+    max_traders: int | None = None,
+    get_years=None,
+    current_year=None,
+    sort: str | None = None,
+    max_checks: int = HISTORY_MAX_CHECKS,
+):
+    """Comme select_traders, mais ne garde que les traders dont l'historique annuel est régulier.
+
+    get_years(username) renvoie une liste de (année, gain) ou None si indisponible.
+    Renvoie (gardés, écartés) : deux listes de (ligne, stats).
+    """
+    config = preset(preset_name)
+    limit = int(max_traders) if max_traders is not None else int(config["max_traders"])
+    if limit <= 0:
+        return [], []
+    kept = filter_traders(
+        rows,
+        risk_score_max=config["risk_score_max"],
+        copiers_min=config["copiers_min"],
+        profitable_months_min=config["profitable_months_min"],
+    )
+    ordered = sort_rows(kept, sort or config["sort"])
+    picked, rejected = [], []
+    checks = 0
+    for row in ordered:
+        if len(picked) >= limit or checks >= int(max_checks):
+            break
+        checks += 1
+        years = None
+        if get_years is not None:
+            try:
+                years = get_years(row["username"])
+            except Exception:
+                years = None
+        stats = history_stats(years, current_year)
+        if history_ok(stats):
+            picked.append((row, stats))
+        else:
+            rejected.append((row, stats))
+    return picked, rejected
 
 
 def allocate(budget: float, count: int):

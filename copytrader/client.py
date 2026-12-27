@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import time
 import uuid
 from urllib import error, parse, request
@@ -164,6 +165,26 @@ class EtoroClient:
             if filters.get(key) is not None:
                 params[key] = filters[key]
         return self._request("GET", "/api/v2/portfolios/rankings", params=params)
+
+    def yearly_gains(self, username: str, count: int = 15) -> list:
+        """Rendements annuels passés : liste de (année, gain en fraction). Contient l'année en cours."""
+        name = parse.quote(str(username).strip(), safe="")
+        data = self._request("GET", f"/api/v2/portfolios/{name}/gain/yearly", params={"count": count})
+        out = []
+        for item in data.get("gains") or []:
+            if not isinstance(item, dict):
+                continue
+            date = str(item.get("date") or "")
+            gain = item.get("gain")
+            if (
+                len(date) >= 4
+                and date[:4].isdigit()
+                and isinstance(gain, (int, float))
+                and not isinstance(gain, bool)
+                and math.isfinite(gain)
+            ):
+                out.append((int(date[:4]), float(gain)))
+        return out
 
     # --- fiches utilisateurs -----------------------------------------------
     def people(self, usernames) -> list:

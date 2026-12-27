@@ -161,14 +161,29 @@ class Handler(SimpleHTTPRequestHandler):
         )
         rows = _rows(data)
         if config:
-            rows = selection.filter_traders(
+            def _years(username):
+                try:
+                    return client.yearly_gains(username)
+                except EtoroError:
+                    return None
+
+            picked, _rejected = selection.select_with_history(
                 rows,
-                risk_score_max=config["risk_score_max"],
-                copiers_min=config["copiers_min"],
-                profitable_months_min=config["profitable_months_min"],
-                popular_only=popular,
+                preset_name=preset_name,
+                max_traders=config["max_traders"],
+                get_years=_years,
+                sort=sort,
+                max_checks=30,
             )
-            rows = selection.sort_rows(rows, sort)
+            rows = []
+            for row, stats in picked:
+                item = dict(row)
+                item["history"] = {
+                    "years": stats["years"],
+                    "positive_years": stats["positive_years"],
+                    "worst_year_pct": round(stats["worst_year"] * 100, 1),
+                }
+                rows.append(item)
         else:
             rows = selection.filter_traders(rows, popular_only=popular)
         self._json(
