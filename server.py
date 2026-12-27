@@ -214,8 +214,19 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ApiError(400, "Le stop-loss doit être entre 0 et 100 (exclu).")
         else:
             stop_loss = None
-        # Le cid du classement n'est pas toujours le parentCID attendu : le pseudo passe en premier.
-        identity = {"parent_username": username} if username else {"parent_cid": int(cid)}
+        # L'API de copie attend le realCID de l'investisseur (fiche user-info),
+        # pas le cid du classement ni le pseudo (ces deux donnent le code 972).
+        if username:
+            try:
+                cids = client.resolve_parent_cids([username])
+            except EtoroError as exc:
+                raise ApiError(502, f"Fiche du trader indisponible : {exc}")
+            resolved = cids.get(username.lower())
+            if resolved is None:
+                raise ApiError(404, "Trader introuvable dans les fiches eToro.")
+            identity = {"parent_cid": int(resolved)}
+        else:
+            identity = {"parent_cid": int(cid)}
         eligibility = client.eligibility(amount, **identity)
         if not eligibility.get("isSuccess"):
             code = eligibility.get("errorCode")
@@ -251,7 +262,14 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ApiError(400, "mirrorID invalide.")
             result = client.close_copy(mirror_id=mirror_id, unregister_type=mode)
         elif username:
-            result = client.close_copy(parent_username=username, unregister_type=mode)
+            try:
+                cids = client.resolve_parent_cids([username])
+            except EtoroError as exc:
+                raise ApiError(502, f"Fiche du trader indisponible : {exc}")
+            resolved = cids.get(username.lower())
+            if resolved is None:
+                raise ApiError(404, "Trader introuvable dans les fiches eToro.")
+            result = client.close_copy(parent_cid=int(resolved), unregister_type=mode)
         else:
             result = client.close_copy(parent_cid=int(cid), unregister_type=mode)
         self._json(200, {"ok": True, "result": result})

@@ -165,6 +165,28 @@ class EtoroClient:
                 params[key] = filters[key]
         return self._request("GET", "/api/v2/portfolios/rankings", params=params)
 
+    # --- fiches utilisateurs -----------------------------------------------
+    def people(self, usernames) -> list:
+        """Fiches publiques (gcid, realCID, demoCID, isPi...) pour des pseudos."""
+        if isinstance(usernames, str):
+            usernames = [usernames]
+        users = []
+        for name in usernames:
+            data = self._request("GET", "/api/v1/user-info/people", params={"usernames": name})
+            users.extend(data.get("users") or [])
+        return users
+
+    def resolve_parent_cids(self, usernames) -> dict:
+        """Pseudo -> realCID. L'API de copie attend le realCID, pas le gcid du classement
+        ni le pseudo (qui donne un code 972)."""
+        out = {}
+        for user in self.people(usernames):
+            name = str(user.get("username") or "").strip().lower()
+            cid = user.get("realCID") or user.get("gcid")
+            if name and cid:
+                out[name] = int(cid)
+        return out
+
     # --- copie ------------------------------------------------------------
     @staticmethod
     def _identity(parent_cid=None, parent_username=None) -> dict:

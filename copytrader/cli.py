@@ -141,6 +141,15 @@ def cmd_copy(args):
         ident = _identity(args.username, args.cid)
     except ValueError as exc:
         _fail(str(exc))
+    if "parent_username" in ident:
+        try:
+            cids = client.resolve_parent_cids([ident["parent_username"]])
+        except EtoroError as exc:
+            _emit({"ok": False, "error": str(exc), "status": exc.status}, ok=False)
+        cid = cids.get(str(ident["parent_username"]).strip().lower())
+        if cid is None:
+            _fail("Trader introuvable dans les fiches eToro.")
+        ident = {"parent_cid": cid}
     amount = round(float(args.amount), 2)
     reference = new_reference_id()
     try:
@@ -303,13 +312,23 @@ def cmd_auto(args):
                 }
             )
         amounts = selection.allocate(remaining, len(chosen))
+        try:
+            parent_cids = client.resolve_parent_cids([row["username"] for row in chosen])
+        except EtoroError as exc:
+            parent_cids = {}
+            result["errors"].append({"action": "lookup", "error": str(exc), "status": exc.status})
         for row, amount in zip(chosen, amounts):
             name = str(row["username"]).strip().lower()
-            cid = row.get("cid")
+            cid = parent_cids.get(name)
             try:
-                # Le champ cid du classement n'est pas toujours le parentCID attendu
-                # par l'API de copie : on passe le pseudo, que l'API accepte aussi.
-                ident = {"parent_username": row["username"]}
+                # L'API de copie attend le realCID de l'investisseur (fiche user-info),
+                # pas le cid du classement ni le pseudo (ces deux donnent le code 972).
+                if cid is None:
+                    result["errors"].append(
+                        {"trader": row["username"], "action": "copy", "error": "realCID introuvable pour ce trader"}
+                    )
+                    continue
+                ident = {"parent_cid": int(cid)}
                 verdict = client.eligibility(amount, **ident)
                 if not verdict.get("isSuccess"):
                     code = verdict.get("errorCode")

@@ -18,6 +18,8 @@ Outil indicatif pour suivre les traders les mieux classés sur eToro et lancer l
 - La sélection automatique ne porte que sur les **investisseurs populaires** (filtre `popularInvestor` d'eToro) : sans ce filtre, le tri par gain renvoie des comptes sans aucun copieur.
 - eToro demande **au moins 200 par trader copié** (montant dans la devise du compte). Avec un budget de 250, un seul trader est copié. Pour en copier 5, prévois 1 000.
 - Avant de copier, le programme demande à eToro si la copie est autorisée (éligibilité). Si eToro refuse, la copie n'est pas envoyée et le motif s'affiche.
+- L'API de copie attend l'identifiant **realCID** de l'investisseur. Le `cid` du classement et le pseudo ne marchent pas (refus eToro code 972). Le programme lit donc la fiche de chaque trader (`/api/v1/user-info/people`) avant d'envoyer la copie.
+- Le budget engagé est lu sur le portefeuille eToro : une copie faite à la main dans l'application compte aussi dans le budget.
 
 ## Démarrage
 

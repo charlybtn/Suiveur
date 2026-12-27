@@ -72,42 +72,6 @@ jobs:
           if [ "$CLOSE_DROPPED" = "oui" ]; then args+=(--close-dropped); fi
           python -m copytrader.cli "${args[@]}"
 
-      - name: Diagnostic éligibilité (temporaire)
-        env:
-          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
-          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
-          ETORO_ENV: demo
-        run: |
-          python - <<'PY'
-          import os
-          from copytrader.client import EtoroClient, EtoroError, new_reference_id
-          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
-          def show(tag, fn):
-              try:
-                  r = fn()
-                  print(tag, {k: r.get(k) for k in ("isSuccess", "errorCode", "errorMessage", "CID", "parentCID", "status", "referenceID", "mirrorID") if k in r}, str(r)[:300])
-              except EtoroError as e:
-                  print(tag, "ERR", e.status, str(e)[:300])
-          import json
-          for name in ("Martyn87", "tomhaynes28", "JeppeKirkBonde", "KeshavLohiya"):
-              try:
-                  r = c._request("GET", "/api/v1/user-info/people", params={"usernames": name})
-                  for u in r.get("users") or []:
-                      print("USER", name, json.dumps({k: u.get(k) for k in ("gcid", "realCID", "demoCID", "isPi", "piLevel", "accountType", "accountStatus", "customerRestrictions", "verificationLevel", "playerStatus")}, ensure_ascii=False))
-              except EtoroError as e:
-                  print("USER", name, "ERR", e.status, str(e)[:200])
-          show("ELIG Martyn87 realCID 5174515", lambda: c.eligibility(200, parent_cid=5174515))
-          show("ELIG Martyn87 gcid 5454734", lambda: c.eligibility(200, parent_cid=5454734))
-          show("ELIG Martyn87 demoCID 6187159", lambda: c.eligibility(200, parent_cid=6187159))
-          show("ELIG tomhaynes28 realCID 3804512", lambda: c.eligibility(200, parent_cid=3804512))
-          show("ELIG Martyn87 200", lambda: c.eligibility(200, parent_username="Martyn87"))
-          p = c.portfolio()
-          cp = p.get("clientPortfolio") or {}
-          print("ACCOUNT", {k: cp.get(k) for k in ("cid", "gcid", "credit", "accountType", "accountCurrency") if k in cp}, "topkeys", sorted(p.keys())[:20])
-          for m in cp.get("mirrors") or []:
-              print("MIRROR", m.get("mirrorID"), m.get("CID"), m.get("parentCID"), m.get("parentUsername"), m.get("mirrorStatusID"))
-          PY
-
       - name: Lister les copies en cours
         if: always()
         continue-on-error: true
