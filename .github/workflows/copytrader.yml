@@ -72,6 +72,15 @@ jobs:
           if [ "$CLOSE_DROPPED" = "oui" ]; then args+=(--close-dropped); fi
           python -m copytrader.cli "${args[@]}"
 
+      - name: Lister les copies en cours
+        if: always()
+        continue-on-error: true
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_ENV: demo
+        run: python -m copytrader.cli list
+
       - name: Conserver le résultat
         if: always()
         uses: actions/upload-artifact@v5
