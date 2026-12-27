@@ -88,27 +88,25 @@ jobs:
                   print(tag, {k: r.get(k) for k in ("isSuccess", "errorCode", "errorMessage", "CID", "parentCID", "status", "referenceID", "mirrorID") if k in r}, str(r)[:300])
               except EtoroError as e:
                   print(tag, "ERR", e.status, str(e)[:300])
-          import time, json
-          tests = [("JeppeKirkBonde", {"parent_username": "JeppeKirkBonde"}), ("tomhaynes28", {"parent_cid": 4066719}), ("KeshavLohiya", {"parent_username": "KeshavLohiya"})]
-          for label, ident in tests:
-              ref = new_reference_id()
+          import json
+          for name in ("Martyn87", "tomhaynes28", "JeppeKirkBonde", "KeshavLohiya"):
               try:
-                  r = c.start_copy(250, ref, **ident)
+                  r = c._request("GET", "/api/v1/user-info/people", params={"usernames": name})
+                  for u in r.get("users") or []:
+                      print("USER", name, json.dumps({k: u.get(k) for k in ("gcid", "realCID", "demoCID", "username", "isPopularInvestor", "popularInvestor")}, ensure_ascii=False), "keys", sorted(u.keys())[:40])
+                  if not r.get("users"):
+                      print("USER", name, "vide", str(r)[:200])
               except EtoroError as e:
-                  print("DIAG", label, "START ERR", e.status, str(e)[:200])
-                  continue
-              out = None
-              for _ in range(8):
-                  time.sleep(3)
-                  try:
-                      out = c.copy_status(ref)
-                      break
-                  except EtoroError as e:
-                      if e.status != 404:
-                          out = {"err": e.status, "msg": str(e)[:200]}
-                          break
-                  out = out or {}
-              print("DIAG", label, json.dumps(out, ensure_ascii=False)[:500])
+                  print("USER", name, "ERR", e.status, str(e)[:200])
+          try:
+              r = c._request("GET", "/api/v1/user-info/people/search", params={"pageSize": 3, "popularInvestor": True, "copiersMin": 50})
+              items = r.get("items") or []
+              print("SEARCH total", r.get("totalItems"), "item0keys", sorted(items[0].keys()) if items else [])
+              for it in items:
+                  print("SEARCH", json.dumps({k: it.get(k) for k in ("userName", "username", "cid", "gcid", "popularInvestor", "isPopularInvestor", "copiers", "riskScore") if k in it}, ensure_ascii=False))
+          except EtoroError as e:
+              print("SEARCH ERR", e.status, str(e)[:200])
+          show("ELIG tomhaynes28 cid 4776328", lambda: c.eligibility(200, parent_cid=4776328))
           PY
 
       - name: Lister les copies en cours
