@@ -88,12 +88,27 @@ jobs:
                   print(tag, {k: r.get(k) for k in ("isSuccess", "errorCode", "errorMessage", "CID", "parentCID", "status", "referenceID", "mirrorID") if k in r}, str(r)[:300])
               except EtoroError as e:
                   print(tag, "ERR", e.status, str(e)[:300])
-          show("STATUS tomhaynes28", lambda: c.copy_status("ct-e5673b8852f64fc5b38d6ed4"))
-          p = c.portfolio()
-          for m in (p.get("clientPortfolio") or {}).get("mirrors") or []:
-              print("MIRROR", m.get("mirrorID"), m.get("parentUsername"), "status", m.get("mirrorStatusID"), "init", m.get("initialInvestment"), "avail", m.get("availableAmount"), "dep", m.get("depositSummary"), "wd", m.get("withdrawalSummary"), "pos", len(m.get("positions") or []))
-          cp = p.get("clientPortfolio") or {}
-          print("CREDIT", cp.get("credit"), cp.get("unrealizedPnL"), "mirrors", len(cp.get("mirrors") or []))
+          import time, json
+          tests = [("JeppeKirkBonde", {"parent_username": "JeppeKirkBonde"}), ("tomhaynes28", {"parent_cid": 4066719}), ("KeshavLohiya", {"parent_username": "KeshavLohiya"})]
+          for label, ident in tests:
+              ref = new_reference_id()
+              try:
+                  r = c.start_copy(250, ref, **ident)
+              except EtoroError as e:
+                  print("DIAG", label, "START ERR", e.status, str(e)[:200])
+                  continue
+              out = None
+              for _ in range(8):
+                  time.sleep(3)
+                  try:
+                      out = c.copy_status(ref)
+                      break
+                  except EtoroError as e:
+                      if e.status != 404:
+                          out = {"err": e.status, "msg": str(e)[:200]}
+                          break
+                  out = out or {}
+              print("DIAG", label, json.dumps(out, ensure_ascii=False)[:500])
           PY
 
       - name: Lister les copies en cours
