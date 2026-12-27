@@ -72,6 +72,47 @@ jobs:
           if [ "$CLOSE_DROPPED" = "oui" ]; then args+=(--close-dropped); fi
           python -m copytrader.cli "${args[@]}"
 
+      - name: Diagnostic copies (temporaire)
+        if: always()
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, ".")
+          from copytrader.client import EtoroClient, EtoroError
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          try:
+              p = c.portfolio()
+              cp = p.get("clientPortfolio") or {}
+              mirrors = cp.get("mirrors") or []
+              print("PORTEFEUILLE cles:", list(cp.keys()))
+              print("CREDIT:", cp.get("credit"), "| nb mirrors:", len(mirrors))
+              for m in mirrors[:10]:
+                  print(" MIRROR:", {k: m.get(k) for k in ("mirrorID", "parentCID", "parentUsername", "isPaused", "availableAmount", "initialInvestment")})
+          except EtoroError as exc:
+              print("PORTEFEUILLE ERREUR:", exc.status, str(exc)[:200])
+          try:
+              state = json.load(open("state.json", encoding="utf-8"))
+              copies = state.get("copies") or {}
+              print("ETAT nb copies:", len(copies))
+              for name, info in list(copies.items())[:6]:
+                  rid = info.get("reference_id")
+                  try:
+                      st = c.copy_status(rid)
+                      print(" STATUT", name, {k: st.get(k) for k in ("referenceID", "isSuccess", "mirrorID", "parentCID", "parentUsername", "errorMessageCode", "failReason")})
+                  except EtoroError as exc:
+                      print(" STATUT ERREUR", name, exc.status, str(exc)[:200])
+                  try:
+                      el = c.eligibility(float(info.get("amount") or 50), parent_cid=info.get("cid"))
+                      print(" ELIGIBILITE", name, {k: el.get(k) for k in ("isSuccess", "errorCode", "errorMessage")})
+                  except EtoroError as exc:
+                      print(" ELIGIBILITE ERREUR", name, exc.status, str(exc)[:200])
+          except FileNotFoundError:
+              print("ETAT: state.json absent")
+          PY
+
       - name: Lister les copies en cours
         if: always()
         continue-on-error: true
