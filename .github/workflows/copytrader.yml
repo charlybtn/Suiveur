@@ -72,6 +72,30 @@ jobs:
           if [ "$CLOSE_DROPPED" = "oui" ]; then args+=(--close-dropped); fi
           python -m copytrader.cli "${args[@]}"
 
+      - name: Diagnostic éligibilité (temporaire)
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_ENV: demo
+        run: |
+          python - <<'PY'
+          import os
+          from copytrader.client import EtoroClient, EtoroError, new_reference_id
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          def show(tag, fn):
+              try:
+                  r = fn()
+                  print(tag, {k: r.get(k) for k in ("isSuccess", "errorCode", "errorMessage", "CID", "parentCID", "status", "referenceID", "mirrorID") if k in r}, str(r)[:300])
+              except EtoroError as e:
+                  print(tag, "ERR", e.status, str(e)[:300])
+          show("ELIG martyn87 200", lambda: c.eligibility(200, parent_username="Martyn87"))
+          show("ELIG tomhaynes28 200", lambda: c.eligibility(200, parent_username="tomhaynes28"))
+          show("ELIG tomhaynes28 cid 4776328", lambda: c.eligibility(200, parent_cid=4776328))
+          show("ELIG tomhaynes28 cid 4066719", lambda: c.eligibility(200, parent_cid=4066719))
+          show("ADD 1 EUR martyn87", lambda: c.start_copy(1.0, new_reference_id(), mirror_id=16125187))
+          show("REMOVE 1 EUR martyn87", lambda: c.start_copy(-1.0, new_reference_id(), mirror_id=16125187))
+          PY
+
       - name: Lister les copies en cours
         if: always()
         continue-on-error: true
