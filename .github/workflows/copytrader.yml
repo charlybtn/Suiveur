@@ -87,6 +87,31 @@ jobs:
           print("types:", sorted({str(x.get("type")) for x in rows}))
           PY
 
+      - name: Diagnostic classement 2 (temporaire)
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, ".")
+          from copytrader.client import EtoroClient
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          def show(tag, r, n=8):
+              rows = r.get("results") or []
+              print(tag, "nb=", len(rows), "pagination=", r.get("pagination"))
+              for x in rows[:n]:
+                  print(" ", x.get("username"), "| type", x.get("type"), "| gain", x.get("gain"), "| risk", x.get("riskScore"), "| copiers", x.get("copiers"), "| mois", x.get("profitableMonthsPct"), "| cid", x.get("cid"))
+              return rows
+          rows = show("POPULAIRE gain (risk<=6)", c.rankings(period="CurrYear", sort="-gain", page_size=100, popularInvestor=True, riskScoreMax=6))
+          show("POPULAIRE copiers", c.rankings(period="CurrYear", sort="-copiers", page_size=100, popularInvestor=True), 5)
+          show("SANS filtre copiers", c.rankings(period="CurrYear", sort="-copiers", page_size=10), 5)
+          def num(x, k):
+              v = x.get(k)
+              return isinstance(v, (int, float)) and not isinstance(v, bool)
+          print("seuils equilibre:", sum(1 for x in rows if num(x, "riskScore") and x["riskScore"] <= 6 and num(x, "copiers") and x["copiers"] >= 100 and num(x, "profitableMonthsPct") and x["profitableMonthsPct"] >= 55))
+          PY
+
       - name: Sélectionner et copier les traders
         env:
           ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
