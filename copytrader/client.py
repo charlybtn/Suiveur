@@ -8,6 +8,11 @@ import uuid
 from urllib import error, parse, request
 
 DEFAULT_BASE = "https://public-api.etoro.com"
+# Cloudflare (devant l'API eToro) bloque le User-Agent par défaut de urllib (erreur 1010).
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 RANKING_FILTER_KEYS = (
     "country",
@@ -100,6 +105,7 @@ class EtoroClient:
             "x-user-key": self.user_key,
             "x-request-id": str(uuid.uuid4()),
             "Accept": "application/json",
+            "User-Agent": USER_AGENT,
         }
 
     def _request(self, method: str, path: str, params: dict | None = None, body: dict | None = None):

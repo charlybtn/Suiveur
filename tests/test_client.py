@@ -68,6 +68,7 @@ class ClientTest(unittest.TestCase):
         headers = self.headers(req)
         self.assertEqual(headers["x-api-key"], "api-key")
         self.assertEqual(headers["x-user-key"], "user-key")
+        self.assertNotIn("python-urllib", headers["user-agent"].lower())
         uuid.UUID(headers["x-request-id"])
 
     def test_each_request_gets_a_new_request_id(self):
