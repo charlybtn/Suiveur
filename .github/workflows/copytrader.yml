@@ -58,7 +58,32 @@ jobs:
           print("Clé utilisateur : longueur", len(user), "| commence par eyJ:", user.strip().startswith("eyJ"), "| espaces:", any(c.isspace() for c in user.strip()))
           PY
 
+      - name: Diagnostic eligibilite (temporaire)
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, ".")
+          from copytrader.client import EtoroClient, EtoroError
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          for cid, name in [(5454734, "Martyn87"), (3425491, "KeshavLohiya"), (3247295, "JeppeKirkBonde"), (6502229, "CPHequities")]:
+              for amount in (50, 100, 200, 250, 500):
+                  try:
+                      el = c.eligibility(amount, parent_cid=cid)
+                      print("ELIG", name, amount, {k: el.get(k) for k in ("isSuccess", "errorCode", "errorMessage")})
+                  except EtoroError as exc:
+                      print("ELIG ERR", name, amount, exc.status, str(exc)[:200])
+              try:
+                  el = c.eligibility(200, parent_username=name)
+                  print("ELIG username", name, 200, {k: el.get(k) for k in ("isSuccess", "errorCode", "errorMessage")})
+              except EtoroError as exc:
+                  print("ELIG username ERR", name, exc.status, str(exc)[:200])
+          PY
+
       - name: Sélectionner et copier les traders
+        if: false
         env:
           ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
           ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
