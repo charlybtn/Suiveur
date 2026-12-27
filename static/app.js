@@ -289,7 +289,7 @@ async function submitCopy() {
   const button = $('#dialogSubmit');
   button.disabled = true;
   try {
-    const body = { amount, ...(trader.cid != null ? { cid: trader.cid } : { username: trader.username }) };
+    const body = { amount, ...(trader.username ? { username: trader.username } : { cid: trader.cid }) };
     const data = await api('/api/copies', { method: 'POST', body, realConfirmed: true });
     log(`Copie lancée : ${trader.username} pour ${amount} (réf. ${data.referenceID}).`, true);
     $('#copyDialog').close();

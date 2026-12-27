@@ -45,6 +45,18 @@ def _mirrors(client: EtoroClient) -> list:
     return (portfolio.get("clientPortfolio") or {}).get("mirrors") or []
 
 
+def _mirror_amount(mirror: dict) -> float:
+    """Montant réellement placé sur une copie (copies manuelles comprises)."""
+    for key in ("initialInvestment", "availableAmount"):
+        try:
+            value = float(mirror.get(key) or 0)
+        except (TypeError, ValueError):
+            value = 0.0
+        if value > 0:
+            return value
+    return 0.0
+
+
 def _slim(row: dict) -> dict:
     return {
         "cid": row.get("cid"),
@@ -156,6 +168,7 @@ def cmd_list(args):
                 "status": mirror.get("mirrorStatusID"),
                 "isPaused": bool(mirror.get("isPaused")),
                 "positions": len(positions),
+                "amount": round(_mirror_amount(mirror), 2),
                 "openAmount": round(sum(float(p.get("amount") or 0) for p in positions), 2),
                 "closedNetProfit": mirror.get("closedPositionsNetProfit"),
                 "startedCopyDate": mirror.get("startedCopyDate"),
@@ -211,8 +224,28 @@ def cmd_auto(args):
 
     # Une copie fermée à la main sur eToro sort de notre état.
     for name in list(copies):
+        name = str(name).strip().lower()
         if name not in mirrors_by_user:
             copies.pop(name, None)
+
+    # Le budget engagé vient des copies réelles du portefeuille, pas de l'état.
+    # Une copie faite à la main sur eToro compte donc aussi dans le budget.
+    state_changed = False
+    engaged = 0.0
+    for name, mirror in mirrors_by_user.items():
+        amount = _mirror_amount(mirror)
+        if amount <= 0:
+            amount = float((copies.get(name) or {}).get("amount") or 0)
+        engaged += amount
+        if name in copies:
+            if round(amount, 2) != round(float(copies[name].get("amount") or 0), 2):
+                copies[name]["amount"] = round(amount, 2)
+                state_changed = True
+            if mirror.get("mirrorID") and copies[name].get("mirror_id") != mirror.get("mirrorID"):
+                copies[name]["mirror_id"] = mirror.get("mirrorID")
+                state_changed = True
+    if state_changed:
+        _save_state(state_path, state)
 
     result = {
         "ok": True,
@@ -248,7 +281,7 @@ def cmd_auto(args):
             except EtoroError as exc:
                 result["errors"].append({"trader": name, "action": "close", "error": str(exc), "status": exc.status})
 
-    engaged = round(sum(float(v.get("amount") or 0) for v in copies.values()), 2)
+    engaged = round(engaged, 2)
     remaining = round(budget - engaged, 2)
     result["engaged"] = engaged
     result["remaining"] = max(0.0, remaining)
@@ -274,14 +307,24 @@ def cmd_auto(args):
             name = str(row["username"]).strip().lower()
             cid = row.get("cid")
             try:
-                ident = {"parent_cid": int(cid)} if cid is not None else {"parent_username": row["username"]}
+                # Le champ cid du classement n'est pas toujours le parentCID attendu
+                # par l'API de copie : on passe le pseudo, que l'API accepte aussi.
+                ident = {"parent_username": row["username"]}
                 verdict = client.eligibility(amount, **ident)
                 if not verdict.get("isSuccess"):
                     code = verdict.get("errorCode")
                     message = verdict.get("errorMessage") or (
                         f"Copie non autorisée par eToro (code {code}). Vérifie l'éligibilité de ton compte et du trader."
                     )
-                    result["errors"].append({"trader": row["username"], "action": "copy", "error": message, "code": code})
+                    result["errors"].append(
+                        {
+                            "trader": row["username"],
+                            "action": "copy",
+                            "error": message,
+                            "code": code,
+                            "parentCID": verdict.get("parentCID"),
+                        }
+                    )
                     continue
                 reference = new_reference_id()
                 client.start_copy(amount, reference, **ident)

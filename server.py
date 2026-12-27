@@ -198,8 +198,8 @@ class Handler(SimpleHTTPRequestHandler):
         client = self._client()
         username = str(body.get("username") or "").strip() or None
         cid = body.get("cid")
-        if (username is None) == (cid is None):
-            raise ApiError(400, "Indique un trader (username ou cid), pas les deux.")
+        if username is None and cid in (None, ""):
+            raise ApiError(400, "Indique un trader (username ou cid).")
         ok, message = selection.validate_amount(body.get("amount"))
         if not ok:
             raise ApiError(400, message)
@@ -214,7 +214,8 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ApiError(400, "Le stop-loss doit être entre 0 et 100 (exclu).")
         else:
             stop_loss = None
-        identity = {"parent_cid": int(cid)} if cid is not None else {"parent_username": username}
+        # Le cid du classement n'est pas toujours le parentCID attendu : le pseudo passe en premier.
+        identity = {"parent_username": username} if username else {"parent_cid": int(cid)}
         eligibility = client.eligibility(amount, **identity)
         if not eligibility.get("isSuccess"):
             code = eligibility.get("errorCode")
