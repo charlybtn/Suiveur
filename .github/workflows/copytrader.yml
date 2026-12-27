@@ -93,20 +93,19 @@ jobs:
               try:
                   r = c._request("GET", "/api/v1/user-info/people", params={"usernames": name})
                   for u in r.get("users") or []:
-                      print("USER", name, json.dumps({k: u.get(k) for k in ("gcid", "realCID", "demoCID", "username", "isPopularInvestor", "popularInvestor")}, ensure_ascii=False), "keys", sorted(u.keys())[:40])
-                  if not r.get("users"):
-                      print("USER", name, "vide", str(r)[:200])
+                      print("USER", name, json.dumps({k: u.get(k) for k in ("gcid", "realCID", "demoCID", "isPi", "piLevel", "accountType", "accountStatus", "customerRestrictions", "verificationLevel", "playerStatus")}, ensure_ascii=False))
               except EtoroError as e:
                   print("USER", name, "ERR", e.status, str(e)[:200])
-          try:
-              r = c._request("GET", "/api/v1/user-info/people/search", params={"pageSize": 3, "popularInvestor": True, "copiersMin": 50})
-              items = r.get("items") or []
-              print("SEARCH total", r.get("totalItems"), "item0keys", sorted(items[0].keys()) if items else [])
-              for it in items:
-                  print("SEARCH", json.dumps({k: it.get(k) for k in ("userName", "username", "cid", "gcid", "popularInvestor", "isPopularInvestor", "copiers", "riskScore") if k in it}, ensure_ascii=False))
-          except EtoroError as e:
-              print("SEARCH ERR", e.status, str(e)[:200])
-          show("ELIG tomhaynes28 cid 4776328", lambda: c.eligibility(200, parent_cid=4776328))
+          show("ELIG Martyn87 realCID 5174515", lambda: c.eligibility(200, parent_cid=5174515))
+          show("ELIG Martyn87 gcid 5454734", lambda: c.eligibility(200, parent_cid=5454734))
+          show("ELIG Martyn87 demoCID 6187159", lambda: c.eligibility(200, parent_cid=6187159))
+          show("ELIG tomhaynes28 realCID 3804512", lambda: c.eligibility(200, parent_cid=3804512))
+          show("ELIG Martyn87 200", lambda: c.eligibility(200, parent_username="Martyn87"))
+          p = c.portfolio()
+          cp = p.get("clientPortfolio") or {}
+          print("ACCOUNT", {k: cp.get(k) for k in ("cid", "gcid", "credit", "accountType", "accountCurrency") if k in cp}, "topkeys", sorted(p.keys())[:20])
+          for m in cp.get("mirrors") or []:
+              print("MIRROR", m.get("mirrorID"), m.get("CID"), m.get("parentCID"), m.get("parentUsername"), m.get("mirrorStatusID"))
           PY
 
       - name: Lister les copies en cours
