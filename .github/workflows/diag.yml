@@ -1,0 +1,37 @@
+name: Diag temporaire
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verifier la copie
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_ENV: demo
+        run: |
+          python - <<'PY'
+          import json, os, time
+          from copytrader.client import EtoroClient, EtoroError
+          c = EtoroClient(os.environ["ETORO_API_KEY"], os.environ["ETORO_USER_KEY"], env="demo")
+          for ref in ("ct-28446206d4b441f48e1f6f87",):
+              try:
+                  print("STATUS", json.dumps(c.copy_status(ref), ensure_ascii=False)[:400])
+              except EtoroError as e:
+                  print("STATUS ERR", e.status, str(e)[:200])
+          p = c.portfolio()
+          cp = p.get("clientPortfolio") or {}
+          print("CREDIT", cp.get("credit"))
+          for m in cp.get("mirrors") or []:
+              print("MIRROR", m.get("mirrorID"), m.get("parentCID"), m.get("parentUsername"), "status", m.get("mirrorStatusID"), "init", m.get("initialInvestment"), "avail", m.get("availableAmount"), "dep", m.get("depositSummary"), "pos", len(m.get("positions") or []))
+          PY
