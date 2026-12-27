@@ -256,17 +256,33 @@ def cmd_auto(args):
     to_start = [r for r in selected if str(r["username"]).strip().lower() not in mirrors_by_user]
     to_start = [r for r in to_start if str(r["username"]).strip().lower() not in copies]
 
-    if remaining <= 0:
+    affordable = selection.affordable_count(remaining, len(to_start))
+    if affordable <= 0:
         for row in to_start:
-            result["skipped"].append({"trader": row["username"], "reason": "budget épuisé"})
+            result["skipped"].append({"trader": row["username"], "reason": "budget épuisé ou inférieur au minimum eToro"})
     else:
-        amounts = selection.allocate(remaining, len(to_start))
-        for row, amount in zip(to_start, amounts):
+        chosen = to_start[:affordable]
+        for row in to_start[affordable:]:
+            result["skipped"].append(
+                {
+                    "trader": row["username"],
+                    "reason": f"budget insuffisant (minimum eToro : {selection.MIN_COPY:g} par trader)",
+                }
+            )
+        amounts = selection.allocate(remaining, len(chosen))
+        for row, amount in zip(chosen, amounts):
             name = str(row["username"]).strip().lower()
             cid = row.get("cid")
             try:
                 ident = {"parent_cid": int(cid)} if cid is not None else {"parent_username": row["username"]}
-                client.eligibility(amount, **ident)
+                verdict = client.eligibility(amount, **ident)
+                if not verdict.get("isSuccess"):
+                    code = verdict.get("errorCode")
+                    message = verdict.get("errorMessage") or (
+                        f"Copie non autorisée par eToro (code {code}). Vérifie l'éligibilité de ton compte et du trader."
+                    )
+                    result["errors"].append({"trader": row["username"], "action": "copy", "error": message, "code": code})
+                    continue
                 reference = new_reference_id()
                 client.start_copy(amount, reference, **ident)
                 copies[name] = {

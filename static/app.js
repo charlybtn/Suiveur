@@ -243,8 +243,12 @@ async function loadAccount() {
 function openCopyDialog(trader) {
   app.pending = trader;
   const cfg = app.config.presets[app.preset];
+  const limits = app.config.limits;
+  const minPerTrader = Number(limits.minPerTrader) || 0;
   const remaining = Math.max(0, app.budget - engagedAmount());
-  const suggested = Math.min(app.config.limits.maxPerTrader, Math.floor(Math.min(remaining, app.budget / cfg.max_traders)));
+  const perTrader = Math.floor(Math.min(remaining, app.budget / cfg.max_traders));
+  const suggested = remaining >= minPerTrader ? Math.min(limits.maxPerTrader, Math.max(minPerTrader, perTrader)) : 0;
+  $('#dialogAmount').min = String(minPerTrader || 1);
   $('#dialogTrader').textContent = trader.username;
   $('#dialogMeta').textContent =
     `Gain ${fmtGain(trader.gain)} sur la période · risque ${trader.riskScore ?? '—'}/10 · ` +
@@ -253,7 +257,7 @@ function openCopyDialog(trader) {
   $('#dialogAmount').value = suggested > 0 ? suggested : '';
   $('#dialogBudgetHint').textContent =
     `Budget ${app.budget} · exposition ouverte ${engagedAmount().toFixed(2)} · disponible ${remaining.toFixed(2)} ` +
-    '(montants dans la devise du compte eToro).';
+    `· minimum eToro ${minPerTrader} par trader (montants dans la devise du compte).`;
   $('#dialogError').hidden = true;
   $('#realConfirmWrap').hidden = app.env !== 'real';
   $('#realConfirmInput').value = '';
@@ -270,6 +274,10 @@ async function submitCopy() {
   };
   const amount = Number($('#dialogAmount').value);
   if (!Number.isFinite(amount) || amount <= 0) return showErr('Entre un montant positif.');
+  const minPerTrader = Number(app.config.limits.minPerTrader) || 0;
+  if (amount < minPerTrader) {
+    return showErr(`Minimum eToro : ${minPerTrader} par trader.`);
+  }
   if (amount > app.config.limits.maxPerTrader) {
     return showErr(`Plafond par trader : ${app.config.limits.maxPerTrader}.`);
   }

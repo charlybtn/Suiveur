@@ -35,6 +35,7 @@ CONFIG = {
     "limits": {
         "budgetDefault": selection.DEFAULT_BUDGET,
         "maxPerTrader": selection.MAX_PER_TRADER,
+        "minPerTrader": selection.MIN_COPY,
     },
 }
 
@@ -215,6 +216,17 @@ class Handler(SimpleHTTPRequestHandler):
             stop_loss = None
         identity = {"parent_cid": int(cid)} if cid is not None else {"parent_username": username}
         eligibility = client.eligibility(amount, **identity)
+        if not eligibility.get("isSuccess"):
+            code = eligibility.get("errorCode")
+            detail = eligibility.get("errorMessage") or ""
+            message = "Copie non autorisée par eToro"
+            if code is not None:
+                message += f" (code {code})"
+            if detail:
+                message += f" : {detail}"
+            else:
+                message += ". Vérifie l'éligibilité de ton compte et du trader."
+            raise ApiError(400, message)
         reference = new_reference_id()
         result = client.start_copy(amount, reference, mirror_sl_pct=stop_loss, **identity)
         self._json(200, {"ok": True, "referenceID": reference, "eligibility": eligibility, "result": result})

@@ -92,19 +92,33 @@ class AllocateTest(unittest.TestCase):
             selection.allocate(0, 3)
 
 
+class AffordableCountTest(unittest.TestCase):
+    def test_minimum_200_per_trader(self):
+        self.assertEqual(selection.affordable_count(250, 5), 1)
+        self.assertEqual(selection.affordable_count(1000, 5), 5)
+        self.assertEqual(selection.affordable_count(450, 5), 2)
+        self.assertEqual(selection.affordable_count(199.99, 5), 0)
+        self.assertEqual(selection.affordable_count(0, 5), 0)
+        self.assertEqual(selection.affordable_count(500, 0), 0)
+
+
 class ValidateAmountTest(unittest.TestCase):
     def test_valid(self):
-        self.assertTrue(selection.validate_amount(50, budget=250, engaged=100)[0])
+        self.assertTrue(selection.validate_amount(200, budget=250, engaged=0)[0])
+        self.assertTrue(selection.validate_amount(250, budget=250, engaged=0)[0])
 
     def test_rejects(self):
         self.assertFalse(selection.validate_amount(0)[0])
         self.assertFalse(selection.validate_amount(-5)[0])
         self.assertFalse(selection.validate_amount("abc")[0])
+        self.assertFalse(selection.validate_amount(50)[0])
+        self.assertFalse(selection.validate_amount(199)[0])
         self.assertFalse(selection.validate_amount(300)[0])
         self.assertFalse(selection.validate_amount(200, budget=250, engaged=100)[0])
 
     def test_budget_boundary(self):
-        self.assertTrue(selection.validate_amount(150, budget=250, engaged=100)[0])
+        self.assertTrue(selection.validate_amount(200, budget=250, engaged=50)[0])
+        self.assertFalse(selection.validate_amount(200, budget=250, engaged=51)[0])
 
 
 if __name__ == "__main__":

@@ -58,6 +58,8 @@ PRESETS = {
 
 DEFAULT_BUDGET = 250.0
 MAX_PER_TRADER = 250.0
+# eToro refuse les copies en dessous de 200 (montant dans la devise du compte).
+MIN_COPY = 200.0
 
 
 def preset(name: str) -> dict:
@@ -157,7 +159,20 @@ def allocate(budget: float, count: int):
     return [round((base + (1 if i < remainder else 0)) / 100.0, 2) for i in range(count)]
 
 
-def validate_amount(amount, budget=None, engaged: float = 0.0, max_per_trader: float | None = MAX_PER_TRADER):
+def affordable_count(budget, count, min_amount: float = MIN_COPY):
+    """Nombre de traders que le budget permet de copier au montant minimum."""
+    if count <= 0:
+        return 0
+    cents = int(round(float(budget) * 100))
+    minimum = int(round(float(min_amount) * 100))
+    if cents <= 0:
+        return 0
+    if minimum <= 0:
+        return int(count)
+    return min(int(count), cents // minimum)
+
+
+def validate_amount(amount, budget=None, engaged: float = 0.0, max_per_trader: float | None = MAX_PER_TRADER, min_amount: float | None = MIN_COPY):
     """Vérifie un montant à investir. Renvoie (ok, message)."""
     try:
         value = float(amount)
@@ -165,6 +180,8 @@ def validate_amount(amount, budget=None, engaged: float = 0.0, max_per_trader: f
         return False, "Montant invalide."
     if not math.isfinite(value) or value <= 0:
         return False, "Le montant doit être strictement positif."
+    if min_amount is not None and value < float(min_amount) - 0.005:
+        return False, f"Montant inférieur au minimum eToro ({min_amount:g} par trader)."
     if max_per_trader is not None and value > float(max_per_trader) + 1e-9:
         return False, f"Montant au-dessus du plafond par trader ({max_per_trader})."
     if budget is not None and float(engaged) + value > float(budget) + 0.005:
